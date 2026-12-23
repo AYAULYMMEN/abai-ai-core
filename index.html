@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ABAI-AI Core</title>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#062b2a;--card:#0b3c39;--line:#1d6b60;--gold:#f2b84b;--cyan:#59e6d2;--ink:#effaf6}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font:16px/1.55 'Exo 2',sans-serif;color:var(--ink);background:var(--bg) repeating-linear-gradient(90deg,transparent 0 47px,#59e6d20a 47px 48px)}
+header{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:14px 4%;border-bottom:2px solid var(--gold)}
+header b{flex:1;min-width:220px}
+section{max-width:1100px;margin:auto;padding:44px 16px}
+h1{font-size:clamp(2.4rem,10vw,6rem);font-weight:800;line-height:1.1}
+h2{margin-bottom:18px;font-size:1.7rem}
+.hero{text-align:center;padding-block:70px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:18px}
+button,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+button{cursor:pointer}
+button:hover,button:focus-visible,.on{border-color:var(--cyan);outline:2px solid var(--cyan)}
+.main{background:var(--gold);color:#132;font-weight:600}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--gold);border-radius:6px;padding:16px;text-align:left}
+.card small{display:block;color:var(--cyan)}
+dialog{margin:auto;width:min(640px,95vw);max-height:92vh;overflow:auto;background:var(--bg);color:var(--ink);border:2px solid var(--cyan);border-radius:12px;padding:18px}
+dialog::backdrop{background:#000b}
+canvas{display:block;width:100%;touch-action:none;cursor:grab}
+.wave{display:flex;gap:4px;height:34px;align-items:center;justify-content:center}
+.wave i{width:4px;height:6px;background:var(--cyan)}
+.talk .wave i{animation:w .5s infinite alternate}
+.wave i:nth-child(2n){animation-delay:.2s!important}
+.wave i:nth-child(3n){animation-delay:.35s!important}
+@keyframes w{to{height:32px}}
+.ava{width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid var(--gold);display:block;margin:0 auto 10px}
+.talk .ava{animation:t .35s infinite alternate}
+@keyframes t{to{transform:scale(1.07);box-shadow:0 0 24px var(--cyan)}}
+#log{height:300px;overflow:auto;background:var(--card);border-radius:8px;padding:12px}
+#log p{margin:6px 0;padding:8px 12px;border-radius:8px;background:var(--bg)}
+#log p.me{margin-left:20%;background:var(--line)}
+#ask{display:flex;gap:8px;margin-top:8px}#q{flex:1;min-width:0}
+iframe{width:100%;aspect-ratio:16/9;border:0}
+.note{color:var(--gold);font-size:.9rem}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><b data-t="uni"></b><nav id="langs"><button data-l="0">ҚАЗ</button> <button data-l="1">РУС</button> <button data-l="2">ENG</button></nav></header>
+<section class="hero">
+ <h1>ABAI-AI Core</h1><p data-t="sub"></p>
+ <div class="row"><button class="main" id="scanBtn" data-t="scan"></button><button onclick="go('chat')" data-t="talk"></button><button onclick="go('lessons')" data-t="vid"></button></div>
+</section>
+<section><h2 data-t="intro"></h2><div class="grid" id="intro"></div></section>
+<section><h2 data-t="parts"></h2><label><input type="checkbox" id="auto" checked> <span data-t="auto"></span></label><div class="grid" id="parts" style="margin-top:12px"></div></section>
+<section id="chat"><h2 data-t="chat"></h2><div id="log" aria-live="polite"></div><div class="row" id="chips" style="margin:10px 0"></div><form id="ask"><input id="q"><button class="main" data-t="send"></button></form></section>
+<section id="lessons"><h2 data-t="les"></h2><div class="grid" id="lgrid"></div></section>
+<dialog id="dlg"><button id="x" style="float:right">✕</button><div id="body"></div></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+let L=0,view=null,scanner=null,raf=0;
+/* Әр жол: [қазақша, русский, English] */
+const T={
+uni:['Абай атындағы Қазақ ұлттық педагогикалық университеті','Казахский национальный педагогический университет имени Абая','Abai Kazakh National Pedagogical University'],
+sub:['Компьютер архитектурасын зерттеуге арналған интеллектуалды зертхана','Интеллектуальная лаборатория для изучения архитектуры компьютера','An intelligent lab for exploring computer architecture'],
+scan:['📷 QR-кодты сканерлеу','📷 Сканировать QR-код','📷 Scan QR code'],
+talk:['🤖 ABAI-AI Көмекшімен сөйлесу','🤖 Чат с ABAI-AI','🤖 Talk to ABAI-AI'],
+vid:['🎓 3 ЖИ видеосабақ','🎓 3 ИИ-видеоурока','🎓 3 AI video lessons'],
+intro:['Кіріспе','Введение','Introduction'],
+parts:['Аналық плата элементтері','Элементы материнской платы','Motherboard components'],
+auto:['Ашылғанда автоматты дауыстау','Озвучивать при открытии','Speak automatically on open'],
+chat:['ABAI-AI көмекшісі','Помощник ABAI-AI','ABAI-AI assistant'],
+les:['3 негізгі ЖИ сабақ','3 основных ИИ-урока','3 core AI lessons'],
+send:['Жіберу','Отправить','Send'],
+ask:['Сұрағыңызды жазыңыз','Напишите вопрос','Type your question'],
+say:['🔊 Дауыстап түсіндіру','🔊 Озвучить','🔊 Explain aloud'],
+stop:['⏹ Тоқтату','⏹ Стоп','⏹ Stop'],
+drag:['Модельді тартып айналдырыңыз','Вращайте модель пальцем или мышью','Drag to rotate the model'],
+novoice:['Бұл құрылғыда таңдалған тілдің дауысы табылмады, оқылуы бұрмалануы немесе естілмеуі мүмкін.','Голос для этого языка не найден: озвучка может быть неточной или отсутствовать.','No voice found for this language, so speech may be inaccurate or silent.'],
+cam:['Камера ашылмады. Рұқсат беріңіз және сайтты HTTPS арқылы ашыңыз.','Камера не открылась. Дайте разрешение и откройте сайт по HTTPS.','Camera unavailable. Allow access and open the site over HTTPS.'],
+bad:['Белгісіз QR-код','Неизвестный QR-код','Unknown QR code'],
+hi:['Сәлем! Архитектура не плата элементтері туралы сұраңыз.','Привет! Спросите об архитектуре или элементах платы.','Hi! Ask me about architecture or board components.'],
+no:['Бұл сұрақ білім базасында жоқ. Элемент атауын жазып көріңіз: CPU, RAM, SATA, BIOS.','Этого нет в базе знаний. Напишите название элемента: CPU, RAM, SATA, BIOS.','That is not in my knowledge base. Try a component: CPU, RAM, SATA, BIOS.'],
+quiz:['Мини-тест','Мини-тест','Quick quiz'],
+ok:['✅ Дұрыс!','✅ Верно!','✅ Correct!'],
+err:['❌ Қайта көріңіз','❌ Попробуйте ещё','❌ Try again'],
+teach:['Мұғалім','Преподаватель','Teacher']};
+const intro=[
+[['Компьютер архитектурасы деген не?','Что такое архитектура компьютера?','What is computer architecture?'],['Компьютер бөліктерінің құрылысы мен өзара жұмыс істеу тәртібі.','Устройство частей компьютера и порядок их взаимодействия.','How a computer’s parts are organised and work together.']],
+[['Фон Нейман принципі','Принцип фон Неймана','Von Neumann principle'],['Бағдарлама мен деректер бір жадта сақталады, процессор командаларды кезекпен орындайды.','Программа и данные хранятся в одной памяти, а процессор выполняет команды по очереди.','Program and data share one memory, and the processor runs instructions in sequence.']],
+[['Кіріс — Өңдеу — Шығыс циклі','Цикл Ввод — Обработка — Вывод','Input — Process — Output cycle'],['Пернетақтадан дерек енеді, процессор өңдейді, нәтиже экранға шығады.','Данные вводятся с клавиатуры, процессор их обрабатывает, результат виден на экране.','Data comes from the keyboard, the processor handles it, the result appears on screen.']],
+[['Аналық платаның маңызы','Роль материнской платы','Why the motherboard matters'],['Барлық құрылғыны байланыстырып, оларға қуат таратады.','Соединяет все устройства и распределяет питание.','It connects all devices and distributes power.']]];
+/* id, белгі, кілт сөздер, атаулар, сипаттамалар */
+const P=[
+['cooler','🌀','кулер,желдеткіш,вентил,cooler,fan',['Кулер (Салқындатқыш желдеткіш)','Кулер (охлаждающий вентилятор)','Cooler (cooling fan)'],['Процессордан шыққан жылуды радиатор жинайды, ал желдеткіш оны ауамен үрлеп шығарады.','Радиатор забирает тепло процессора, а вентилятор отводит его потоком воздуха.','A heatsink takes heat from the processor and the fan blows it away.']],
+['cpu','🧠','cpu,процессор,processor',['Орталық процессор (CPU)','Центральный процессор (CPU)','Central processor (CPU)'],['Компьютердің «миы». Командаларды жадтан алады, талдайды және орындайды.','«Мозг» компьютера. Берёт команды из памяти, декодирует и выполняет.','The computer’s “brain”. It fetches, decodes and executes instructions.']],
+['ram','📏','ram,жедел,оператив,memory',['Жедел жад слоттары (RAM)','Слоты оперативной памяти (RAM)','RAM slots'],['Жұмыс істеп тұрған бағдарламалардың деректерін уақытша сақтайды. Қуат өшсе, дерек жойылады.','Временно хранят данные работающих программ. Без питания данные стираются.','Hold data of running programs temporarily. It is lost when power is off.']],
+['north','❄️','солтүстік,северн,north',['Солтүстік көпір (Радиаторлы чипсет)','Северный мост (чипсет с радиатором)','Northbridge (chipset with heatsink)'],['Ескі платаларда процессорды жад пен бейнекартамен байланыстырады. Заманауи жүйеде бұл қызмет процессорға көшкен.','На старых платах связывает процессор с памятью и видеокартой. Сегодня эти функции в процессоре.','On older boards it links the CPU with memory and graphics. Modern CPUs have this built in.']],
+['south','🔀','оңтүстік,южн,south',['Оңтүстік көпір (Негізгі контроллер чипі)','Южный мост (главный контроллер)','Southbridge (main controller chip)'],['Дискілерді, USB порттарын, дыбысты және басқа баяу құрылғыларды басқарады.','Управляет дисками, USB, звуком и другими медленными устройствами.','Controls drives, USB, audio and other slower devices.']],
+['atx','⚡','негізгі қуат,основн,main power,atx',['Негізгі қуат қосқышы (Аналық плата қорегі)','Основной разъём питания платы','Main power connector'],['Қуат блогынан аналық платаға әртүрлі кернеу жеткізеді.','Подаёт на плату разные напряжения от блока питания.','Delivers several voltages from the power supply to the board.']],
+['cpupower','🔌','процессор қуат,питания процессор,cpu power',['Процессор қуат қосқышы','Разъём питания процессора','CPU power connector'],['Процессорға бөлек 12 В қуат береді, кейін ол қажетті төмен кернеуге түрленеді.','Даёт процессору отдельные 12 В, которые затем понижаются до нужного напряжения.','Supplies a separate 12 V line, which is then stepped down for the CPU.']],
+['ide','📼','ide,ескі диск,старый разъ',['Ескі үлгідегі диск қосқышы (IDE порты)','Старый разъём дисков (порт IDE)','Legacy drive connector (IDE)'],['Ескі қатты дискілер мен CD жетектерін жалпақ кең кабельмен қосқан.','Через широкий шлейф подключал старые диски и CD-приводы.','Connected old drives and CD drives with a wide ribbon cable.']],
+['sata','💾','sata,диск',['Заманауи диск порттары (SATA қосқыштары)','Современные порты дисков (SATA)','Modern drive ports (SATA)'],['HDD мен SSD дискілерін жіңішке кабельмен қосып, дерек алмасады.','Подключают HDD и SSD тонким кабелем для обмена данными.','Connect HDDs and SSDs with a thin data cable.']],
+['gpu','🎮','бейнекарта,видеокарт,graphics,gpu',['Бейнекарта слоты (Негізгі кеңейту ұяшығы)','Слот видеокарты (основной слот расширения)','Graphics card slot'],['Бейнекартаны орнататын жылдам ұзын слот. Карта суретті есептеп, мониторға шығарады.','Быстрый длинный слот для видеокарты, которая формирует изображение.','A fast long slot for the graphics card, which renders the picture.']],
+['pcie','🧩','кеңейту,расширени,expansion,pci',['Қосымша кеңейту слоттары (Дыбыс және желі карталары)','Дополнительные слоты расширения (звук и сеть)','Extra expansion slots (sound, network)'],['Дыбыс, желі және басқа қосымша карталарды орнатуға арналған.','Служат для звуковых, сетевых и других дополнительных карт.','Take sound, network and other add-on cards.']],
+['bios','🔋','bios,батаре,battery,cmos',['BIOS батареясы (Жүйелік уақыт батареясы)','Батарейка BIOS (системных часов)','BIOS battery (system clock)'],['Компьютер өшірулі кезде сағатты және кейбір баптауларды сақтауға қуат береді.','Питает часы и часть настроек, пока компьютер выключен.','Keeps the clock and some settings powered while the PC is off.']],
+['front','🔘','алдыңғы,передн,front',['Алдыңғы панель қосқыштары (Қосу батырмасы мен USB)','Разъёмы передней панели (кнопка и USB)','Front panel connectors (power button, USB)'],['Корпустың қосу батырмасын, индикаторларын және алдыңғы USB порттарын жалғайды.','Подключают кнопку включения, индикаторы и передние USB корпуса.','Wire up the case power button, lights and front USB ports.']],
+['io','🖥️','сыртқы порт,внешн,монитор,external,rear',['Сыртқы порттар панелі','Панель внешних портов','External ports panel'],['Монитор, пернетақта, тінтуір, интернет және дыбыс құрылғылары осында қосылады.','Сюда подключают монитор, клавиатуру, мышь, интернет и звук.','Monitor, keyboard, mouse, network and audio plug in here.']],
+['vrm','🛢️','конденсатор,катушка,capacitor,coil,тұрақтандыр,стабилиз',['Қуатты тұрақтандырғыш элементтер (Конденсатор, катушка)','Стабилизаторы питания (конденсаторы и катушки)','Power regulators (capacitors, coils)'],['Транзисторлармен бірге кернеуді төмендетіп, тегістейді: катушка мен конденсатор энергия жинап, біртіндеп береді.','Вместе с транзисторами понижают и сглаживают напряжение, накапливая и отдавая энергию.','With transistors, they step down and smooth voltage by storing and releasing energy.']]];
+const lessons=[
+{img:'ayaulym.jpg',who:['Аяулым Абай','Аяулым Абай','Ayaulym Abay'],title:['Компьютер архитектурасына кіріспе және негізгі принциптері','Введение в архитектуру компьютера и основные принципы','Introduction to computer architecture and its principles'],
+text:['Сәлеметсіздер ме! Компьютер деректі қабылдайды, өңдейді, сақтайды және шығарады. Фон Нейман принципі бойынша бағдарлама мен деректер бір жадта тұрады. Процессор команданы жадтан алып, талдап, орындайды.','Здравствуйте! Компьютер принимает, обрабатывает, хранит и выводит данные. По принципу фон Неймана программа и данные лежат в одной памяти. Процессор берёт команду, декодирует и выполняет её.','Hello! A computer takes in, processes, stores and outputs data. In the von Neumann model, program and data share one memory. The processor fetches, decodes and executes each instruction.'],
+qz:['Фон Нейман принципінде бағдарлама қайда сақталады?','Где хранится программа по фон Нейману?','Where is the program stored in the von Neumann model?'],a:[['Жадта','В памяти','In memory'],['Мониторда','В мониторе','In the monitor'],['Кулерде','В кулере','In the cooler']]},
+{img:'erzhan.jpg',who:['Ержан Жолтыхан','Ержан Жолтыхан','Yerzhan Zholtykhan'],title:['Аналық плата, процессор және кулердің жұмысы','Работа материнской платы, процессора и кулера','How the motherboard, processor and cooler work'],
+text:['Аналық плата барлық бөлікті байланыстырады. Процессор есептеулерді орындап, қызады. Радиатор жылуды алады, ал кулер оны ауамен таратады. Салқындату болмаса, процессор жылдамдығын төмендетеді немесе өшеді.','Материнская плата соединяет все части. Процессор вычисляет и нагревается. Радиатор забирает тепло, а кулер рассеивает его. Без охлаждения процессор замедляется или отключается.','The motherboard links all parts. The processor computes and heats up. The heatsink draws heat away and the fan disperses it. Without cooling the CPU slows down or shuts off.'],
+qz:['Кулердің қызметі қандай?','Что делает кулер?','What does the cooler do?'],a:[['Салқындатады','Охлаждает','Cools'],['Дерек сақтайды','Хранит данные','Stores data'],['Дыбыс шығарады','Выводит звук','Plays sound']]},
+{img:'adil.jpg',who:['Әділ Ержанұлы','Әділ Ержанұлы','Adil Yerzhanuly'],title:['Жад түрлері, кеңейту слоттары және қуат жүйесі','Виды памяти, слоты расширения и система питания','Memory types, expansion slots and power'],
+text:['RAM уақытша жад, ал SSD мен HDD деректі ұзақ сақтайды. Кеңейту слоттарына бейне, дыбыс және желі карталары орнатылады. Қуат блогы платаны қоректендіреді, ал тұрақтандырғыштар кернеуді тегістейді.','RAM — временная память, а SSD и HDD хранят данные долго. В слоты расширения ставят видео, звуковые и сетевые карты. Блок питания питает плату, а стабилизаторы сглаживают напряжение.','RAM is temporary memory, while SSDs and HDDs keep data long term. Expansion slots take graphics, sound and network cards. The power supply feeds the board and regulators smooth the voltage.'],
+qz:['Қуат өшкенде дерегі жойылатын жад?','Какая память стирается без питания?','Which memory is erased without power?'],a:[['RAM','RAM','RAM'],['SSD','SSD','SSD'],['HDD','HDD','HDD']]}];
+const YT=['','','']; /* YouTube embed сілтемелері: https://www.youtube.com/embed/ID */
+const t=k=>T[k][L], go=id=>$('#'+id).scrollIntoView();
+const el=(tag,html,cls)=>{const e=document.createElement(tag);e.innerHTML=html;if(cls)e.className=cls;return e};
+const fallback=n=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" fill="#1d6b60"/><rect x="18" y="24" width="60" height="50" rx="16" fill="#effaf6"/><circle cx="36" cy="46" r="7" fill="#062b2a"/><circle cx="60" cy="46" r="7" fill="#062b2a"/><path d="M34 62h28M48 24V10" stroke="#f2b84b" stroke-width="5"/></svg>`);
+const avatar=i=>`<img class="ava" src="${lessons[i].img}" alt="${lessons[i].who[L]}" onerror="this.onerror=null;this.src=fallback()">`;
+
+function render(){
+ document.documentElement.lang=['kk','ru','en'][L];
+ document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));
+ document.querySelectorAll('#langs button').forEach(b=>b.classList.toggle('on',+b.dataset.l===L));
+ $('#q').placeholder=t('ask');
+ $('#intro').replaceChildren(...intro.map(c=>el('div',`<h3>${c[0][L]}</h3><p>${c[1][L]}</p>`,'card')));
+ $('#parts').replaceChildren(...P.map((p,i)=>{const b=el('button',`<b>${p[1]} ${p[3][L]}</b><small>#${p[0]}</small>`,'card');b.onclick=()=>openPart(i);return b}));
+ $('#lgrid').replaceChildren(...lessons.map((l,i)=>{const b=el('button',`${avatar(i)}<small>${i+1}. ${t('teach')}: ${l.who[L]}</small><b>${l.title[L]}</b>`,'card');b.onclick=()=>openLesson(i);return b}));
+ $('#chips').replaceChildren(...[1,0,2,11].map(i=>{const b=el('button',P[i][1]+' '+P[i][3][L]);b.onclick=()=>chat(P[i][3][L],P[i][4][L]);return b}),...intro.slice(0,2).map(c=>{const b=el('button',c[0][L]);b.onclick=()=>chat(c[0][L],c[1][L]);return b}));
+ $('#log').replaceChildren(el('p',t('hi')));
+}
+
+/* Озвучка */
+let au=null;
+function hush(){au?.pause();document.querySelectorAll('video').forEach(v=>v.pause());speechSynthesis?.cancel();$('#dlg').classList.remove('talk')}
+function speak(text){
+ if(!window.speechSynthesis){alert(t('novoice'));return}
+ hush();
+ const code=['kk','ru','en'][L],u=new SpeechSynthesisUtterance(text);
+ u.lang=['kk-KZ','ru-RU','en-US'][L];
+ const v=speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith(code));
+ if(v)u.voice=v; else if($('#warn'))$('#warn').textContent=t('novoice');
+ u.onstart=()=>$('#dlg').classList.add('talk');
+ u.onend=u.onerror=()=>{if(!speechSynthesis.speaking)$('#dlg').classList.remove('talk')};
+ speechSynthesis.speak(u);
+}
+const voiceUI=()=>`<div class="wave">${'<i></i>'.repeat(14)}</div><div class="row"><button class="main" id="say">${t('say')}</button><button id="mute">${t('stop')}</button></div><p class="note" id="warn"></p>`;
+function show(html){cleanup();$('#body').innerHTML=html;if(!$('#dlg').open)$('#dlg').showModal()}
+function voice(text,src){
+ let a=src?new Audio(src):null;
+ const run=()=>{
+  if(!a)return speak(text);
+  hush();au=a;a.currentTime=0;
+  a.onplaying=()=>{if(au===a)$('#dlg').classList.add('talk')};
+  a.onpause=a.onended=()=>{if(au===a)$('#dlg').classList.remove('talk')};
+  a.play().catch(e=>{if(e.name==='NotSupportedError'&&au===a){a=null;speak(text)}});
+ };
+ $('#say').onclick=run;$('#mute').onclick=hush;if($('#auto').checked)run();
+}
+function cleanup(){
+ hush();cancelAnimationFrame(raf);
+ if(view){view.dispose();view.forceContextLoss();view=null}
+ if(scanner){const s=scanner;scanner=null;s.started.then(()=>s.stop()).catch(()=>{})}
+}
+
+/* 3D модельдер */
+function model(id){
+ const g=new THREE.Group(),spin=new THREE.Group();g.add(spin);
+ const mat=c=>new THREE.MeshStandardMaterial({color:c,metalness:.45,roughness:.45});
+ const add=(geo,c,x=0,y=0,z=0,to=g)=>{const m=new THREE.Mesh(geo,mat(c));m.position.set(x,y,z);to.add(m);return m};
+ const box=(w,h,d,c,x,y,z,to)=>add(new THREE.BoxGeometry(w,h,d),c,x,y,z,to);
+ const cyl=(r,h,c,x,y,z,to)=>add(new THREE.CylinderGeometry(r,r,h,32),c,x,y,z,to);
+ const gold=0xf2b84b,dark=0x222a30,silver=0xc5ced3,blue=0x2878c8,white=0xeeeedd,green=0x13805a;
+ const pins=(nx,nz,step,y,c=gold)=>{for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)box(.08,.3,.08,c,(i-(nx-1)/2)*step,y,(j-(nz-1)/2)*step)};
+ const socket=(w,c,nx,nz)=>{box(w,.5,.8,c,0,0,0);pins(nx,nz,(w-.4)/(nx-1),.35)};
+ const slot=(len,c,z=0)=>{box(len,.35,.35,c,0,0,z);box(len-.3,.06,.1,dark,0,.2,z);box(.15,.6,.4,white,-len/2,.1,z);box(.15,.6,.4,white,len/2,.1,z)};
+ ({
+ cooler(){for(let i=-6;i<7;i++)box(.08,.6,2.6,silver,i*.2,-.5,0);cyl(.5,.4,dark,0,.1,0,spin);for(let i=0;i<7;i++){const a=i*Math.PI*2/7,b=box(1,.07,.5,blue,Math.cos(a)*.85,.1,Math.sin(a)*.85,spin);b.rotation.set(.4,-a,0,'YXZ')}add(new THREE.TorusGeometry(1.5,.12,8,48),dark,0,.1,0).rotation.x=Math.PI/2},
+ cpu(){box(2.4,.15,2.4,green,0,0,0);box(1.6,.25,1.6,silver,0,.2,0);pins(9,9,.25,-.2)},
+ ram(){for(const z of[-.6,0,.6])slot(3.2,z?dark:blue,z);box(3,.8,.1,green,0,.6,0);for(let i=-3;i<4;i++)box(.3,.45,.16,dark,i*.4,.65,0)},
+ north(){box(2,.15,2,green,0,0,0);box(1.5,.2,1.5,silver,0,.15,0);for(let i=-3;i<4;i++)box(.09,.7,1.5,silver,i*.23,.6,0)},
+ south(){box(2,.15,2,green,0,0,0);box(1.3,.3,1.3,dark,0,.2,0);cyl(.1,.05,white,-.4,.37,-.4);for(let i=-5;i<6;i++){box(.06,.05,1.7,gold,i*.12,.1,0);box(1.7,.05,.06,gold,0,.1,i*.12)}},
+ atx(){socket(3,white,12,2)},
+ cpupower(){socket(1.5,dark,4,2)},
+ ide(){socket(3.2,blue,20,2)},
+ sata(){for(const x of[-1,0,1]){box(.8,.6,.8,0xb83232,x,0,0);box(.55,.08,.15,dark,x,.32,0);box(.12,.08,.3,dark,x+.22,.32,.1)}},
+ gpu(){slot(3.4,blue)},
+ pcie(){slot(3,white,-.7);slot(1.3,dark,0);slot(3,white,.7)},
+ bios(){cyl(1.3,.2,dark,0,-.2,0);cyl(1.05,.3,silver,0,0,0);box(.6,.04,.12,dark,0,.17,0);box(.12,.04,.6,dark,0,.17,0)},
+ front(){box(2.6,.2,1.2,dark,0,0,0);pins(8,2,.3,.3);[0xdd3333,gold,green,white].forEach((c,i)=>box(.4,.35,.35,c,i*.55-.8,.65,.15))},
+ io(){box(3.6,1.3,.2,silver,0,0,0);[-1.4,-.85].forEach(x=>box(.4,.2,.4,blue,x,0,.2));box(.7,.3,.4,dark,0,.3,.2);box(.6,.5,.4,dark,.8,.2,.2);[0x3c3,0xf69,0x39f].forEach((c,i)=>cyl(.15,.4,c,1.45,.4-i*.4,.2).rotation.x=Math.PI/2);cyl(.25,.4,0x8844cc,-1.1,-.4,.2).rotation.x=Math.PI/2},
+ vrm(){box(3.2,.1,2,green,0,-.5,0);for(const x of[-1,0,1]){cyl(.35,1,dark,x,0,-.4);cyl(.33,.06,silver,x,.52,-.4);box(.65,.45,.65,0x555a60,x,-.2,.55)}}
+ })[id]();
+ return{g,spin};
+}
+function openPart(i){
+ const p=P[i];
+ show(`<h2>${p[1]} ${p[3][L]}</h2><div id="stage"></div><small>${t('drag')}</small><p>${p[4][L]}</p>${voiceUI()}`);
+ $('#dlg').dataset.p=i;history.replaceState(null,'','#'+p[0]);
+ try{
+  const w=$('#stage').clientWidth||320,h=Math.min(300,w*.7);
+  view=new THREE.WebGLRenderer({antialias:true,alpha:true});view.setPixelRatio(Math.min(devicePixelRatio,2));view.setSize(w,h,false);
+  $('#stage').append(view.domElement);
+  const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,w/h,.1,50),{g,spin}=model(p[0]);
+  cam.position.set(0,2.8,5);cam.lookAt(0,0,0);
+  const light=new THREE.DirectionalLight(0xffffff,.9);light.position.set(3,5,4);
+  sc.add(g,light,new THREE.AmbientLight(0xffffff,.7));
+  let drag=null;const c=view.domElement;
+  c.onpointerdown=e=>{drag=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};
+  c.onpointerup=c.onpointercancel=()=>drag=null;
+  c.onpointermove=e=>{if(!drag)return;g.rotation.y+=(e.clientX-drag[0])*.01;g.rotation.x+=(e.clientY-drag[1])*.01;drag=[e.clientX,e.clientY]};
+  (function loop(){raf=requestAnimationFrame(loop);spin.rotation.y+=.12;if(!drag)g.rotation.y+=.004;view.render(sc,cam)})();
+ }catch(e){$('#stage').textContent='3D: WebGL / Three.js ✕'}
+ voice(p[3][L]+'. '+p[4][L],`audio/${p[0]}_${['kk','ru','en'][L]}.mp3`);
+}
+function openLesson(i){
+ const l=lessons[i];
+ show(`<h2>${l.title[L]}</h2><video id="vd" controls playsinline preload="auto" style="width:100%;border-radius:8px" src="videos/lesson${i+1}_${['kk','ru','en'][L]}.mp4"></video><div id="fb" hidden>${avatar(i)}<p style="text-align:center">${l.who[L]}</p>${voiceUI()}</div><p>${l.text[L]}</p>${YT[i]?`<iframe src="${YT[i]}" allowfullscreen title="YouTube"></iframe>`:'<!-- YT массивіне сілтеме қойыңыз -->'}<h3>${t('quiz')}</h3><p>${l.qz[L]}</p><div class="row" id="ans"></div><p id="res" role="status"></p>`);
+ /* бірінші нұсқа дұрыс; батырмалар араластырылады */
+ $('#ans').replaceChildren(...[0,1,2].map(n=>(n+i+1)%3).map(n=>{const b=el('button',l.a[n][L]);b.onclick=()=>$('#res').textContent=t(n?'err':'ok');return b}));
+ const vd=$('#vd');
+ vd.onerror=()=>{vd.remove();$('#fb').hidden=false;voice(l.text[L])};
+ if($('#auto').checked)vd.play().catch(()=>{});
+}
+
+/* QR және хэш */
+function openHash(s){
+ const id=String(s).split('#').pop().trim().toLowerCase(),i=P.findIndex(p=>p[0]===id);
+ if(i>=0)openPart(i);return i>=0;
+}
+$('#scanBtn').onclick=()=>{
+ show(`<h2>${t('scan')}</h2><div id="reader"></div><p class="note" id="warn"></p>`);
+ const fail=()=>{if($('#warn'))$('#warn').textContent=t('cam')};
+ try{
+  scanner=new Html5Qrcode('reader');
+  scanner.started=scanner.start({facingMode:'environment'},{fps:10,qrbox:220},txt=>{if(!openHash(txt)&&$('#warn'))$('#warn').textContent=t('bad')});
+  scanner.started.catch(fail);
+ }catch(e){scanner=null;fail()}
+};
+$('#x').onclick=()=>$('#dlg').close();
+$('#dlg').onclose=()=>{cleanup();history.replaceState(null,'',location.pathname+location.search)};
+addEventListener('hashchange',()=>openHash(location.hash));
+
+/* Чат */
+function chat(q,a){
+ const me=el('p','','me');me.textContent=q;
+ $('#log').append(me,el('p',a));$('#log').scrollTop=1e6;
+}
+function answer(q){
+ q=q.toLowerCase();
+ const base=[['архитектур,architecture',0],['нейман,neumann',1],['цикл,кіріс,ввод,input',2],['аналық,материн,motherboard',3]];
+ let best=0,res=t('no');
+ const test=(keys,a)=>keys.split(',').forEach(k=>{const hit=k.length<4?new RegExp('(^|[^a-z])'+k+'([^a-z]|$)').test(q):q.includes(k);if(hit&&k.length>best){best=k.length;res=a}});
+ P.forEach(p=>test(p[2]+','+p[3].join(',').toLowerCase().split(' (')[0],`<b>${p[3][L]}</b><br>${p[4][L]}`));
+ base.forEach(([k,i])=>test(k,intro[i][1][L]));
+ return res;
+}
+$('#ask').onsubmit=e=>{e.preventDefault();const q=$('#q').value.trim();if(q){chat(q,answer(q));$('#q').value=''}};
+$('#langs').onclick=e=>{if(e.target.dataset.l){L=+e.target.dataset.l;hush();render()}};
+render();openHash(location.hash);
+</script>
+</body>
+</html>
